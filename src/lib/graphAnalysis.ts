@@ -15,8 +15,32 @@ import type {
 export { COMMUNITY_COLORS } from '../constants/theme'
 import { COMMUNITY_COLORS } from '../constants/theme'
 
+export function aggregateTransfers(transfers: TransactionData['transfers']) {
+  const aggregated = new Map<string, { source: string; target: string; amount: number; minutes: number }>()
+
+  for (const transfer of transfers) {
+    const key = `${transfer.from}|${transfer.to}`
+    const existing = aggregated.get(key)
+
+    if (!existing) {
+      aggregated.set(key, {
+        source: transfer.from,
+        target: transfer.to,
+        amount: transfer.amount,
+        minutes: transfer.minutes,
+      })
+      continue
+    }
+
+    existing.amount += transfer.amount
+    existing.minutes = Math.min(existing.minutes, transfer.minutes)
+  }
+
+  return [...aggregated.values()]
+}
+
 export function buildGraph(data: TransactionData): Graph {
-  const graph = new Graph({ type: 'directed', multi: true })
+  const graph = new Graph({ type: 'directed', multi: false })
 
   for (const account of data.accounts) {
     graph.addNode(account.id, {
@@ -25,22 +49,11 @@ export function buildGraph(data: TransactionData): Graph {
     })
   }
 
-  for (const transfer of data.transfers) {
-    if (!graph.hasEdge(transfer.from, transfer.to)) {
-      graph.addEdge(transfer.from, transfer.to, {
-        amount: transfer.amount,
-        minutes: transfer.minutes,
-      })
-    } else {
-      const edge = graph.edge(transfer.from, transfer.to)
-      graph.mergeEdgeAttributes(edge, {
-        amount: graph.getEdgeAttribute(edge, 'amount') + transfer.amount,
-        minutes: Math.min(
-          graph.getEdgeAttribute(edge, 'minutes'),
-          transfer.minutes,
-        ),
-      })
-    }
+  for (const edge of aggregateTransfers(data.transfers)) {
+    graph.addEdge(edge.source, edge.target, {
+      amount: edge.amount,
+      minutes: edge.minutes,
+    })
   }
 
   return graph
@@ -248,11 +261,11 @@ export function toForceGraph(
     })
   }
 
-  const links: ForceGraphLink[] = data.transfers.map((transfer) => ({
-    source: transfer.from,
-    target: transfer.to,
-    amount: transfer.amount,
-    minutes: transfer.minutes,
+  const links: ForceGraphLink[] = aggregateTransfers(data.transfers).map((edge) => ({
+    source: edge.source,
+    target: edge.target,
+    amount: edge.amount,
+    minutes: edge.minutes,
   }))
 
   return { nodes, links }
