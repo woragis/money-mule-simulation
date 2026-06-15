@@ -204,7 +204,7 @@ export function useGraphDemo(data: TransactionData) {
 
     if (isSearchMode(mode) && searchState) {
       const suspectedIds = new Set(searchState.suspectedIds)
-      const separateLayout = searchState.steps > 0
+      const separateLayout = searchState.done
       const clearedIds = searchState.done
         ? getSearchClearedIds(data, suspectedIds, rootId)
         : new Set<string>()
@@ -241,7 +241,7 @@ export function useGraphDemo(data: TransactionData) {
         communityColors: colors,
         suspectedIds,
         clearedIds,
-        separateLayout: louvainState.revealedCommunities.size > 0,
+        separateLayout: louvainState.done,
       }
     }
 
@@ -267,7 +267,7 @@ export function useGraphDemo(data: TransactionData) {
         showTestAccount: knnState.showTestAccount,
         suspectedIds,
         clearedIds,
-        separateLayout: knnState.result !== null,
+        separateLayout: knnState.done,
       }
     }
 

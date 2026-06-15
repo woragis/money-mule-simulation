@@ -251,8 +251,8 @@ export function toForceGraph(
       isOnActivePath: isOnPath,
       isRoot: account.id === rootId,
       isCleared: clearedIds.has(account.id),
-      x: pos.x,
-      y: pos.y,
+      fx: pos.x,
+      fy: pos.y,
     }
   })
 
@@ -270,8 +270,8 @@ export function toForceGraph(
       isTestAccount: true,
       isSuspicious: classification?.label === 'Money Mule',
       classification: classification?.label,
-      x: pos.x,
-      y: pos.y,
+      fx: pos.x,
+      fy: pos.y,
     })
   }
 
