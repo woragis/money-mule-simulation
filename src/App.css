@@ -54,6 +54,11 @@
   background: rgba(255, 45, 85, 0.15);
 }
 
+.controls button.warn.active {
+  border-color: #fb923c;
+  background: rgba(251, 146, 60, 0.15);
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -153,6 +158,10 @@
   color: #4ade80;
 }
 
+.details .warning {
+  color: #fb923c;
+}
+
 .knn-block ul {
   margin: 0;
   padding-left: 18px;
@@ -193,6 +202,27 @@
 
 .swatch.outline.suspicious {
   border-color: #ff2d55;
+}
+
+.swatch.outline.path {
+  border-color: #fbbf24;
+}
+
+.path-line {
+  margin: 0;
+  color: #fde68a;
+  font-size: 0.95rem;
+}
+
+.suspect-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.suspect-list span {
+  color: #94a3b8;
+  font-size: 0.85rem;
 }
 
 @media (max-width: 960px) {

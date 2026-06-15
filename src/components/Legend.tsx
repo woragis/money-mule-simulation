@@ -2,14 +2,26 @@ import { COMMUNITY_COLORS } from '../lib/graphAnalysis'
 
 interface LegendProps {
   showCommunities: boolean
+  showDetection: boolean
   communityCount: number
 }
 
-export function Legend({ showCommunities, communityCount }: LegendProps) {
+export function Legend({ showCommunities, showDetection, communityCount }: LegendProps) {
   return (
     <div className="legend">
       <h3>Legenda</h3>
-      {showCommunities ? (
+      {showDetection ? (
+        <ul>
+          <li>
+            <span className="swatch" style={{ background: '#fb923c' }} />
+            Conta suspeita (BFS / Greedy)
+          </li>
+          <li>
+            <span className="swatch outline path" />
+            Caminho mais rápido
+          </li>
+        </ul>
+      ) : showCommunities ? (
         <ul>
           {Array.from({ length: communityCount }, (_, index) => (
             <li key={index}>

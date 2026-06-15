@@ -55,6 +55,12 @@ export function AccountPanel({ node, knnResult }: AccountPanelProps) {
             </dd>
           </div>
         )}
+        {node.isDetectedMule && (
+          <div>
+            <dt>Detecção por grafo</dt>
+            <dd className="warning">Suspeita (caminho rápido)</dd>
+          </div>
+        )}
       </dl>
 
       {node.isTestAccount && knnResult && (
