@@ -180,9 +180,15 @@ export function classifyKnn(
 export function toForceGraph(
   data: TransactionData,
   communities: Map<string, number>,
-  testAccount?: TestAccount,
-  classification?: KnnResult,
+  options?: {
+    testAccount?: TestAccount
+    classification?: KnnResult
+    suspectedIds?: Set<string>
+    activePath?: string[]
+  },
 ): ForceGraphData {
+  const { testAccount, classification, suspectedIds, activePath } = options ?? {}
+  const activePathSet = new Set(activePath ?? [])
   const features = extractFeatures(data)
   const featureById = new Map(features.map((feature) => [feature.id, feature]))
   const maxVolume = Math.max(...features.map((feature) => feature.totalVolume), 1)
@@ -190,17 +196,23 @@ export function toForceGraph(
   const nodes: ForceGraphNode[] = data.accounts.map((account) => {
     const feature = featureById.get(account.id)!
     const community = communities.get(account.id) ?? 0
+    const isDetected = suspectedIds?.has(account.id) ?? false
+    const isOnPath = activePathSet.has(account.id)
 
     return {
       id: account.id,
       label: account.label,
       community,
-      color: COMMUNITY_COLORS[community % COMMUNITY_COLORS.length],
+      color: isDetected
+        ? '#fb923c'
+        : COMMUNITY_COLORS[community % COMMUNITY_COLORS.length],
       val: 4 + (feature.totalVolume / maxVolume) * 12,
       inCount: feature.inCount,
       outCount: feature.outCount,
       avgMinutes: Math.round(feature.avgMinutes),
       accountType: account.type,
+      isDetectedMule: isDetected,
+      isOnActivePath: isOnPath,
     }
   })
 

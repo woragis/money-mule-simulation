@@ -63,6 +63,8 @@ export interface ForceGraphNode {
   classification?: ClassificationLabel
   isTestAccount?: boolean
   isSuspicious?: boolean
+  isDetectedMule?: boolean
+  isOnActivePath?: boolean
 }
 
 export interface ForceGraphLink {
