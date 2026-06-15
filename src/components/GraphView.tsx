@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import ForceGraph2D, { type LinkObject, type NodeObject } from 'react-force-graph-2d'
 import { COLORS } from '../constants/theme'
 import type { ForceGraphData, ForceGraphLink, ForceGraphNode } from '../types'
@@ -18,12 +19,34 @@ function resolveNodeId(value: string | NodeObject): string {
   return typeof value === 'object' ? String(value.id) : value
 }
 
+function typeBadge(type: ForceGraphNode['accountType']): string {
+  if (type === 'criminal') return 'GOL'
+  if (type === 'mule') return 'MUL'
+  if (type === 'normal') return 'OK'
+  return 'NEW'
+}
+
 export function GraphView({
   graphData,
   visualState,
   selectedNodeId,
   onNodeClick,
 }: GraphViewProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(640)
+
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return
+
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(entry.contentRect.width)
+    })
+
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
   const {
     mode,
     visitedIds,
@@ -39,93 +62,131 @@ export function GraphView({
   const isKnn = mode === 'knn'
 
   return (
-    <div className="graph-shell">
-      <ForceGraph2D
-        graphData={graphData}
-        width={undefined}
-        height={560}
-        backgroundColor="transparent"
-        cooldownTicks={0}
-        nodeRelSize={6}
-        linkDirectionalArrowLength={5}
-        linkDirectionalArrowRelPos={0.85}
-        linkWidth={(link) => {
-          const graphLink = link as ForceGraphLink
-          const from = resolveNodeId(graphLink.source as string | NodeObject)
-          const to = resolveNodeId(graphLink.target as string | NodeObject)
-          if (highlightLinkKeys.has(linkKey(from, to))) return 3.5
-          return Math.max(1.2, Math.log10(graphLink.amount))
-        }}
-        linkColor={(link) => {
-          const graphLink = link as LinkObject & ForceGraphLink
-          const from = resolveNodeId(graphLink.source as string | NodeObject)
-          const to = resolveNodeId(graphLink.target as string | NodeObject)
-          if (highlightLinkKeys.has(linkKey(from, to))) return COLORS.path
-          return 'rgba(107, 106, 114, 0.45)'
-        }}
-        nodeCanvasObject={(node, ctx, globalScale) => {
-          const graphNode = node as NodeObject & ForceGraphNode
-          const radius = Math.sqrt(Math.max(graphNode.val ?? 4, 1)) * 2.4
-          const isSelected = graphNode.id === selectedNodeId
-          const isCurrent = graphNode.id === currentNodeId
-          const isVisited = visitedIds.has(graphNode.id)
-          const isFrontier = frontierIds.has(graphNode.id)
-          const isSuspect = suspectedIds.has(graphNode.id)
-          const isKnnHot = knnHighlightedIds.has(graphNode.id)
+    <div className="graph-panel">
+      <div className="graph-panel-head">
+        <span>Grafo de transferências</span>
+        <span className="graph-panel-meta">{graphData.nodes.length} nós · {graphData.links.length} arestas</span>
+      </div>
+      <div ref={containerRef} className="graph-shell">
+        <ForceGraph2D
+          graphData={graphData}
+          width={width}
+          height={420}
+          backgroundColor="rgba(0,0,0,0)"
+          cooldownTicks={0}
+          enableNodeDrag={false}
+          enableZoomInteraction
+          enablePanInteraction
+          nodeRelSize={5}
+          linkDirectionalArrowLength={4.5}
+          linkDirectionalArrowRelPos={0.92}
+          linkCurvature={0.08}
+          linkWidth={(link) => {
+            const graphLink = link as ForceGraphLink
+            const from = resolveNodeId(graphLink.source as string | NodeObject)
+            const to = resolveNodeId(graphLink.target as string | NodeObject)
+            if (highlightLinkKeys.has(linkKey(from, to))) return 2.8
+            return 1.1
+          }}
+          linkColor={(link) => {
+            const graphLink = link as LinkObject & ForceGraphLink
+            const from = resolveNodeId(graphLink.source as string | NodeObject)
+            const to = resolveNodeId(graphLink.target as string | NodeObject)
+            if (highlightLinkKeys.has(linkKey(from, to))) return COLORS.path
+            return 'rgba(90, 88, 102, 0.35)'
+          }}
+          nodeCanvasObject={(node, ctx, globalScale) => {
+            const graphNode = node as NodeObject & ForceGraphNode
+            const x = graphNode.x ?? 0
+            const y = graphNode.y ?? 0
+            const radius = 9
+            const isSelected = graphNode.id === selectedNodeId
+            const isCurrent = graphNode.id === currentNodeId
+            const isVisited = visitedIds.has(graphNode.id)
+            const isFrontier = frontierIds.has(graphNode.id)
+            const isSuspect = suspectedIds.has(graphNode.id)
+            const isKnnHot = knnHighlightedIds.has(graphNode.id)
 
-          let fillColor: string = COLORS.normal
+            let fillColor: string = '#3d4050'
+            let ringColor: string = 'rgba(255,255,255,0.12)'
 
-          if (graphNode.accountType === 'criminal') fillColor = COLORS.criminal
-          if (isSearch && isSuspect && graphNode.accountType !== 'criminal') fillColor = COLORS.mule
-          if (isLouvain || (mode === 'idle' && graphNode.community >= 0)) {
-            fillColor = graphNode.color
-          }
-          if (isSearch && isVisited && !isCurrent && !isSuspect) fillColor = COLORS.visited
-          if (isSearch && isFrontier && !isCurrent) fillColor = COLORS.bfsDim
-          if (isCurrent) fillColor = COLORS.current
-          if (graphNode.isTestAccount) {
-            fillColor = graphNode.isSuspicious ? '#ff2d55' : COLORS.normal
-          }
-          if (isKnn && isKnnHot) fillColor = COLORS.knn
+            if (graphNode.accountType === 'criminal') {
+              fillColor = COLORS.criminal
+              ringColor = 'rgba(224, 91, 138, 0.45)'
+            } else if (graphNode.accountType === 'normal') {
+              fillColor = '#3f4858'
+              ringColor = 'rgba(100, 116, 139, 0.35)'
+            } else if (graphNode.accountType === 'mule') {
+              fillColor = '#5a4a38'
+              ringColor = 'rgba(251, 146, 60, 0.35)'
+            }
 
-          ctx.beginPath()
-          ctx.arc(graphNode.x ?? 0, graphNode.y ?? 0, radius, 0, 2 * Math.PI)
-          ctx.fillStyle = fillColor
-          ctx.fill()
+            if (isSearch && isSuspect) {
+              fillColor = COLORS.mule
+              ringColor = 'rgba(251, 146, 60, 0.6)'
+            }
+            if (isLouvain || mode === 'idle') fillColor = graphNode.color
+            if (isSearch && isVisited && !isCurrent && !isSuspect) fillColor = COLORS.visited
+            if (isSearch && isFrontier && !isCurrent) {
+              fillColor = COLORS.bfsDim
+              ringColor = 'rgba(56, 189, 248, 0.55)'
+            }
+            if (isCurrent) {
+              fillColor = '#f8fafc'
+              ringColor = COLORS.path
+            }
+            if (graphNode.isTestAccount) {
+              fillColor = graphNode.isSuspicious ? '#ff2d55' : '#64748b'
+              ringColor = graphNode.isSuspicious
+                ? 'rgba(255, 45, 85, 0.55)'
+                : 'rgba(56, 189, 248, 0.45)'
+            }
+            if (isKnn && isKnnHot) {
+              fillColor = COLORS.knn
+              ringColor = 'rgba(244, 114, 182, 0.55)'
+            }
 
-          if (graphNode.isOnActivePath && isSearch) {
-            ctx.strokeStyle = COLORS.path
-            ctx.lineWidth = 3 / globalScale
-            ctx.stroke()
-          }
+            ctx.beginPath()
+            ctx.arc(x, y, radius + 4, 0, 2 * Math.PI)
+            ctx.fillStyle = ringColor
+            ctx.fill()
 
-          if (isSelected) {
-            ctx.strokeStyle = '#38bdf8'
-            ctx.lineWidth = 3 / globalScale
-            ctx.stroke()
-          } else if (isCurrent) {
-            ctx.strokeStyle = COLORS.path
-            ctx.lineWidth = 2.5 / globalScale
-            ctx.stroke()
-          } else if (isFrontier && isSearch) {
-            ctx.strokeStyle = COLORS.frontier
-            ctx.lineWidth = 1.8 / globalScale
-            ctx.stroke()
-          } else if (graphNode.isTestAccount) {
-            ctx.strokeStyle = graphNode.isSuspicious ? '#ff2d55' : '#38bdf8'
-            ctx.lineWidth = 2 / globalScale
-            ctx.stroke()
-          }
+            ctx.beginPath()
+            ctx.arc(x, y, radius, 0, 2 * Math.PI)
+            ctx.fillStyle = fillColor
+            ctx.fill()
 
-          ctx.font = `${Math.max(10, 12 / globalScale)}px "Space Mono", monospace`
-          ctx.textAlign = 'center'
-          ctx.textBaseline = 'top'
-          ctx.fillStyle = COLORS.text
-          ctx.fillText(graphNode.label, graphNode.x ?? 0, (graphNode.y ?? 0) + radius + 3)
-        }}
-        onNodeClick={(node) => onNodeClick(node as ForceGraphNode)}
-        onBackgroundClick={() => onNodeClick(null)}
-      />
+            if (graphNode.isOnActivePath && isSearch) {
+              ctx.strokeStyle = COLORS.path
+              ctx.lineWidth = 2.5 / globalScale
+              ctx.stroke()
+            }
+
+            if (isSelected || isCurrent || graphNode.isTestAccount) {
+              ctx.strokeStyle = isSelected ? '#38bdf8' : ringColor
+              ctx.lineWidth = (isSelected ? 2.5 : 1.8) / globalScale
+              ctx.stroke()
+            }
+
+            const label = graphNode.label.length > 14
+              ? `${graphNode.label.slice(0, 12)}…`
+              : graphNode.label
+
+            ctx.font = `600 ${10 / globalScale}px Syne, sans-serif`
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'top'
+            ctx.fillStyle = '#e8e6e0'
+            ctx.fillText(label, x, y + radius + 5)
+
+            const badge = graphNode.isTestAccount ? 'NEW' : typeBadge(graphNode.accountType)
+            ctx.font = `700 ${7 / globalScale}px "Space Mono", monospace`
+            ctx.fillStyle = 'rgba(107, 106, 114, 0.95)'
+            ctx.fillText(badge, x, y + radius + 17)
+          }}
+          onNodeClick={(node) => onNodeClick(node as ForceGraphNode)}
+          onBackgroundClick={() => onNodeClick(null)}
+        />
+      </div>
     </div>
   )
 }

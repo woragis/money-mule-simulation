@@ -3,17 +3,14 @@ import { DataStructureView } from './DataStructureView'
 import { MODE_META } from '../constants/theme'
 import type { GraphDemoController } from '../hooks/useGraphDemo'
 import type { DemoMode } from '../types/animation'
-import rawData from '../data/transactions.json'
-import type { TransactionData } from '../types'
-
-const data = rawData as TransactionData
 
 interface DemoSidebarProps {
   demo: GraphDemoController
 }
 
-function labelPath(nodeIds: string[]): string {
-  const labels = new Map(data.accounts.map((account) => [account.id, account.label]))
+function labelPath(demo: GraphDemoController, nodeIds: string[]): string {
+  const labels = new Map(demo.data.accounts.map((account) => [account.id, account.label]))
+  labels.set(demo.data.testAccount.id, demo.data.testAccount.label)
   return nodeIds.map((id) => labels.get(id) ?? id).join(' → ')
 }
 
@@ -54,7 +51,7 @@ export function DemoSidebar({ demo }: DemoSidebarProps) {
           <div className="result-block">
             <span className="result-label">Caminho mais rápido</span>
             <p className="path-line">
-              {labelPath(searchState.primaryPath.nodes)} ({searchState.primaryPath.totalMinutes} min)
+              {labelPath(demo, searchState.primaryPath.nodes)} ({searchState.primaryPath.totalMinutes} min)
             </p>
           </div>
         )}
