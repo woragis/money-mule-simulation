@@ -1,136 +1,95 @@
-import { useMemo, useState } from 'react'
 import rawData from './data/transactions.json'
-import { AccountPanel } from './components/AccountPanel'
-import { DetectionPanel } from './components/DetectionPanel'
-import { GraphView, linkKey } from './components/GraphView'
-import { Legend } from './components/Legend'
-import {
-  buildGraph,
-  classifyKnn,
-  extractFeatures,
-  runLouvain,
-  toForceGraph,
-} from './lib/graphAnalysis'
-import {
-  detectMulesBfsTemporal,
-  detectMulesGreedy,
-  type DetectionResult,
-} from './lib/pathDetection'
-import type { ForceGraphNode, TransactionData } from './types'
+import { DemoSidebar, MODES } from './components/DemoSidebar'
+import { GraphView } from './components/GraphView'
+import { MODE_META } from './constants/theme'
+import { useGraphDemo } from './hooks/useGraphDemo'
+import type { TransactionData } from './types'
+import { SPEED_OPTIONS } from './types/animation'
 import './App.css'
 
 const data = rawData as TransactionData
-const MAX_MINUTES = 60
-
-function buildHighlightLinks(path: string[] | undefined): Set<string> {
-  const keys = new Set<string>()
-  if (!path) return keys
-
-  for (let index = 0; index < path.length - 1; index += 1) {
-    keys.add(linkKey(path[index], path[index + 1]))
-  }
-
-  return keys
-}
 
 function App() {
-  const [showCommunities, setShowCommunities] = useState(false)
-  const [showTestAccount, setShowTestAccount] = useState(false)
-  const [detectionResult, setDetectionResult] = useState<DetectionResult | null>(null)
-  const [selectedNode, setSelectedNode] = useState<ForceGraphNode | null>(null)
-
-  const features = useMemo(() => extractFeatures(data), [])
-  const graph = useMemo(() => buildGraph(data), [])
-  const communities = useMemo(() => runLouvain(graph), [graph])
-  const knnResult = useMemo(
-    () => classifyKnn(features, data.testAccount),
-    [features],
-  )
-
-  const communityCount = useMemo(
-    () => new Set(communities.values()).size,
-    [communities],
-  )
-
-  const suspectedIds = useMemo(
-    () => new Set(detectionResult?.suspectedIds ?? []),
-    [detectionResult],
-  )
-
-  const highlightLinkKeys = useMemo(
-    () => buildHighlightLinks(detectionResult?.primaryPath?.nodes),
-    [detectionResult],
-  )
-
-  const graphData = useMemo(
-    () =>
-      toForceGraph(data, communities, {
-        testAccount: showTestAccount ? data.testAccount : undefined,
-        classification: showTestAccount ? knnResult : undefined,
-        suspectedIds: detectionResult ? suspectedIds : undefined,
-        activePath: detectionResult?.primaryPath?.nodes,
-      }),
-    [communities, detectionResult, knnResult, showTestAccount, suspectedIds],
-  )
-
-  const runDetection = (mode: 'bfs' | 'greedy') => {
-    const result =
-      mode === 'bfs'
-        ? detectMulesBfsTemporal(data, MAX_MINUTES)
-        : detectMulesGreedy(data, MAX_MINUTES)
-
-    setDetectionResult(result)
-    setShowCommunities(false)
-    setSelectedNode(null)
-  }
+  const demo = useGraphDemo(data)
 
   return (
     <div className="app">
-      <header className="hero">
-        <div>
-          <p className="eyebrow">Grafos · Detecção de Money Mule</p>
-          <h1>Money Mule Detector</h1>
-          <p className="subtitle">
-            Louvain para comunidades, k-NN para classificação e BFS/Greedy para
-            rastrear dinheiro que passa rápido pelo grafo.
-          </p>
+      <header>
+        <div className="header-left">
+          <h1>
+            Money Mule <span className="accent">Detector</span>
+          </h1>
+          <p>Visualizador de grafos financeiros — detecção de mulas em tempo real</p>
+          <div className="tags">
+            <span className="tag">Grafos</span>
+            <span className="tag">Louvain · k-NN · BFS · Greedy</span>
+            <span className="tag">Ciência da Computação</span>
+          </div>
         </div>
+
         <div className="controls">
+          <div className="mode-tabs">
+            {MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={`btn mode ${demo.mode === mode ? 'active' : ''}`}
+                style={
+                  demo.mode === mode
+                    ? { borderColor: MODE_META[mode].accent, color: MODE_META[mode].accent }
+                    : undefined
+                }
+                onClick={() => demo.startMode(mode)}
+                disabled={demo.isRunning}
+              >
+                {MODE_META[mode].title}
+              </button>
+            ))}
+          </div>
+
+          <div className="sep" />
+
           <button
             type="button"
-            className={showCommunities ? 'active' : ''}
-            onClick={() => {
-              setShowCommunities((value) => !value)
-              if (!showCommunities) setDetectionResult(null)
-            }}
+            className="btn primary"
+            onClick={demo.runAll}
+            disabled={demo.mode === 'idle' || demo.isRunning}
           >
-            {showCommunities ? 'Ocultar comunidades' : 'Louvain'}
+            ▶ Executar
           </button>
           <button
             type="button"
-            className={detectionResult?.algorithm === 'bfs-temporal' ? 'active warn' : ''}
-            onClick={() => runDetection('bfs')}
+            className="btn"
+            onClick={demo.handleStep}
+            disabled={demo.mode === 'idle' || demo.isRunning}
           >
-            BFS temporal (≤ {MAX_MINUTES} min)
+            → Passo
           </button>
+          <button type="button" className="btn" onClick={demo.resetAll}>
+            ⟳ Reset
+          </button>
+
+          <div className="sep" />
+
+          <div className="speed-group">
+            {SPEED_OPTIONS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                className={`btn ${demo.speed === value ? 'active' : ''}`}
+                onClick={() => demo.setSpeed(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
-            className={
-              detectionResult?.algorithm === 'greedy-fast-chain' ? 'active warn' : ''
-            }
-            onClick={() => runDetection('greedy')}
+            className={`btn ${demo.lessonMode ? 'active' : ''}`}
+            onClick={() => demo.setLessonMode((value) => !value)}
           >
-            Greedy (aresta mais rápida)
-          </button>
-          <button
-            type="button"
-            className={showTestAccount ? 'active danger' : ''}
-            onClick={() => {
-              setShowTestAccount((value) => !value)
-              setSelectedNode(null)
-            }}
-          >
-            {showTestAccount ? 'Remover conta nova' : 'k-NN (conta nova)'}
+            Modo aula
           </button>
         </div>
       </header>
@@ -146,40 +105,31 @@ function App() {
         </article>
         <article>
           <span>Comunidades</span>
-          <strong>{communityCount}</strong>
+          <strong>{demo.communityCount}</strong>
         </article>
         <article>
-          <span>Suspeitas (grafo)</span>
-          <strong>{detectionResult?.suspectedIds.length ?? '—'}</strong>
+          <span>Visitadas</span>
+          <strong>{demo.searchState?.visited.size ?? '—'}</strong>
         </article>
         <article>
-          <span>k-NN (conta nova)</span>
-          <strong>{knnResult.label}</strong>
+          <span>Suspeitas</span>
+          <strong>{demo.searchState?.suspectedIds.size ?? '—'}</strong>
         </article>
       </section>
 
-      <main className="layout">
+      <main className="workspace">
         <GraphView
-          graphData={graphData}
-          showCommunities={showCommunities}
-          showDetection={detectionResult !== null}
-          highlightLinkKeys={highlightLinkKeys}
-          selectedNodeId={selectedNode?.id ?? null}
-          onNodeClick={setSelectedNode}
+          graphData={demo.graphData}
+          visualState={demo.visualState}
+          selectedNodeId={demo.selectedNode?.id ?? null}
+          onNodeClick={demo.setSelectedNode}
         />
-        <div className="side">
-          <Legend
-            showCommunities={showCommunities}
-            showDetection={detectionResult !== null}
-            communityCount={communityCount}
-          />
-          <DetectionPanel result={detectionResult} data={data} />
-          <AccountPanel
-            node={selectedNode}
-            knnResult={showTestAccount ? knnResult : null}
-          />
-        </div>
+        <DemoSidebar demo={demo} />
       </main>
+
+      <footer>
+        <span>Grafos — Money Mule Detection — Unipe CC</span>
+      </footer>
     </div>
   )
 }
