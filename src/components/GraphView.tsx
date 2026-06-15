@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import ForceGraph2D, { type LinkObject, type NodeObject } from 'react-force-graph-2d'
+import ForceGraph2D, {
+  type ForceGraphMethods,
+  type LinkObject,
+  type NodeObject,
+} from 'react-force-graph-2d'
 import { COLORS } from '../constants/theme'
 import type { ForceGraphData, ForceGraphLink, ForceGraphNode } from '../types'
 import type { GraphVisualState } from '../types/animation'
@@ -26,6 +30,15 @@ function typeBadge(type: ForceGraphNode['accountType']): string {
   return 'NEW'
 }
 
+function tuneForces(fg: ForceGraphMethods, nodeCount: number) {
+  const repulsion = Math.min(520, 100 + nodeCount * 6)
+  const linkDistance = nodeCount > 40 ? 55 : 80
+
+  fg.d3Force('charge')?.strength(-repulsion)
+  fg.d3Force('link')?.distance(linkDistance)
+  fg.d3Force('center')?.strength(0.04)
+}
+
 export function GraphView({
   graphData,
   visualState,
@@ -33,6 +46,7 @@ export function GraphView({
   onNodeClick,
 }: GraphViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const graphRef = useRef<ForceGraphMethods | undefined>(undefined)
   const [width, setWidth] = useState(640)
 
   useEffect(() => {
@@ -46,6 +60,14 @@ export function GraphView({
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+
+  useEffect(() => {
+    const fg = graphRef.current
+    if (!fg) return
+
+    tuneForces(fg, graphData.nodes.length)
+    fg.d3ReheatSimulation()
+  }, [graphData])
 
   const {
     mode,
@@ -66,22 +88,28 @@ export function GraphView({
     <div className="graph-panel">
       <div className="graph-panel-head">
         <span>Grafo de transferências</span>
-        <span className="graph-panel-meta">{graphData.nodes.length} nós · {graphData.links.length} arestas</span>
+        <span className="graph-panel-meta">
+          {graphData.nodes.length} nós · {graphData.links.length} arestas · arraste para mover
+        </span>
       </div>
       <div ref={containerRef} className="graph-shell">
         <ForceGraph2D
+          ref={graphRef}
           graphData={graphData}
           width={width}
           height={420}
           backgroundColor="rgba(0,0,0,0)"
-          cooldownTicks={0}
-          enableNodeDrag={false}
+          warmupTicks={80}
+          cooldownTicks={Infinity}
+          d3AlphaDecay={0.015}
+          d3VelocityDecay={0.25}
+          enableNodeDrag
           enableZoomInteraction
           enablePanInteraction
           nodeRelSize={5}
           linkDirectionalArrowLength={4.5}
           linkDirectionalArrowRelPos={0.92}
-          linkCurvature={0.08}
+          linkCurvature={0.12}
           linkWidth={(link) => {
             const graphLink = link as ForceGraphLink
             const from = resolveNodeId(graphLink.source as string | NodeObject)
@@ -188,19 +216,25 @@ export function GraphView({
 
             const label = graphNode.label.split(' · ')[0]
 
-            ctx.font = `600 ${10 / globalScale}px Syne, sans-serif`
-            ctx.textAlign = 'center'
-            ctx.textBaseline = 'top'
-            ctx.fillStyle = '#e8e6e0'
-            ctx.fillText(label, x, y + radius + 5)
+            if (globalScale > 0.55) {
+              ctx.font = `600 ${10 / globalScale}px Syne, sans-serif`
+              ctx.textAlign = 'center'
+              ctx.textBaseline = 'top'
+              ctx.fillStyle = '#e8e6e0'
+              ctx.fillText(label, x, y + radius + 5)
 
-            const badge = graphNode.isTestAccount ? 'NEW' : typeBadge(graphNode.accountType)
-            ctx.font = `700 ${7 / globalScale}px "Space Mono", monospace`
-            ctx.fillStyle = 'rgba(107, 106, 114, 0.95)'
-            ctx.fillText(badge, x, y + radius + 17)
+              const badge = graphNode.isTestAccount ? 'NEW' : typeBadge(graphNode.accountType)
+              ctx.font = `700 ${7 / globalScale}px "Space Mono", monospace`
+              ctx.fillStyle = 'rgba(107, 106, 114, 0.95)'
+              ctx.fillText(badge, x, y + radius + 17)
+            }
           }}
           onNodeClick={(node) => onNodeClick(node as ForceGraphNode)}
           onBackgroundClick={() => onNodeClick(null)}
+          onNodeDragEnd={(node) => {
+            node.fx = undefined
+            node.fy = undefined
+          }}
         />
       </div>
     </div>

@@ -67,8 +67,8 @@ export function computeLayout(data: TransactionData, hints: LayoutHints): Map<st
 
   if (!hints.separate) {
     allIds.forEach((id, index) => {
-      const angle = (index / Math.max(allIds.length, 1)) * Math.PI * 2 + hashId(id) * 1.4
-      const radius = 18 + hashId(`${id}-r`) * 55
+      const angle = (index / Math.max(allIds.length, 1)) * Math.PI * 2 + hashId(id) * 2.5
+      const radius = 90 + hashId(`${id}-r`) * 180
       positions.set(id, {
         x: Math.cos(angle) * radius,
         y: Math.sin(angle) * radius,
@@ -76,8 +76,8 @@ export function computeLayout(data: TransactionData, hints: LayoutHints): Map<st
     })
 
     positions.set(data.testAccount.id, {
-      x: 40 + hashId(data.testAccount.id) * 30,
-      y: -50 + hashId(`${data.testAccount.id}-y`) * 25,
+      x: 120 + hashId(data.testAccount.id) * 80,
+      y: -100 + hashId(`${data.testAccount.id}-y`) * 60,
     })
 
     return positions
@@ -92,7 +92,7 @@ export function computeLayout(data: TransactionData, hints: LayoutHints): Map<st
     .filter((id) => !classified.has(id))
 
   if (rootId) {
-    positions.set(rootId, { x: -150, y: -60 })
+    positions.set(rootId, { x: -220, y: -80 })
   }
 
   suspectList.forEach((id, index) => {
@@ -100,8 +100,8 @@ export function computeLayout(data: TransactionData, hints: LayoutHints): Map<st
     const col = index % cols
     const row = Math.floor(index / cols)
     positions.set(id, {
-      x: 60 + col * 48,
-      y: -40 + row * 44,
+      x: 120 + col * 90,
+      y: -60 + row * 80,
     })
   })
 
@@ -110,17 +110,17 @@ export function computeLayout(data: TransactionData, hints: LayoutHints): Map<st
     const col = index % cols
     const row = Math.floor(index / cols)
     positions.set(id, {
-      x: -80 + col * 46,
-      y: 90 + row * 42,
+      x: -120 + col * 85,
+      y: 140 + row * 75,
     })
   })
 
   mixedList.forEach((id, index) => {
     const angle = (index / Math.max(mixedList.length, 1)) * Math.PI * 2 + hashId(id)
-    const radius = 12 + hashId(`${id}-m`) * 28
+    const radius = 60 + hashId(`${id}-m`) * 120
     positions.set(id, {
       x: Math.cos(angle) * radius,
-      y: Math.sin(angle) * radius + 10,
+      y: Math.sin(angle) * radius,
     })
   })
 

@@ -73,8 +73,8 @@ export interface ForceGraphNode {
   isOnActivePath?: boolean
   isRoot?: boolean
   isCleared?: boolean
-  fx?: number
-  fy?: number
+  x?: number
+  y?: number
 }
 
 export interface ForceGraphLink {
