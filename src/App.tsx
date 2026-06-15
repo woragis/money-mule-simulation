@@ -1,121 +1,116 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
+import { useMemo, useState } from 'react'
+import rawData from './data/transactions.json'
+import { AccountPanel } from './components/AccountPanel'
+import { GraphView } from './components/GraphView'
+import { Legend } from './components/Legend'
+import {
+  buildGraph,
+  classifyKnn,
+  extractFeatures,
+  runLouvain,
+  toForceGraph,
+} from './lib/graphAnalysis'
+import type { ForceGraphNode, TransactionData } from './types'
 import './App.css'
 
+const data = rawData as TransactionData
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [showCommunities, setShowCommunities] = useState(false)
+  const [showTestAccount, setShowTestAccount] = useState(false)
+  const [selectedNode, setSelectedNode] = useState<ForceGraphNode | null>(null)
+
+  const features = useMemo(() => extractFeatures(data), [])
+  const graph = useMemo(() => buildGraph(data), [])
+  const communities = useMemo(() => runLouvain(graph), [graph])
+  const knnResult = useMemo(
+    () => classifyKnn(features, data.testAccount),
+    [features],
+  )
+
+  const communityCount = useMemo(
+    () => new Set(communities.values()).size,
+    [communities],
+  )
+
+  const graphData = useMemo(
+    () =>
+      toForceGraph(
+        data,
+        communities,
+        showTestAccount ? data.testAccount : undefined,
+        showTestAccount ? knnResult : undefined,
+      ),
+    [communities, knnResult, showTestAccount],
+  )
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
+    <div className="app">
+      <header className="hero">
         <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+          <p className="eyebrow">Grafos · Detecção de Money Mule</p>
+          <h1>Money Mule Detector</h1>
+          <p className="subtitle">
+            Grafo de transferências financeiras com Louvain para comunidades e k-NN
+            para classificar contas suspeitas — tudo rodando no React.
           </p>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
+        <div className="controls">
+          <button
+            type="button"
+            className={showCommunities ? 'active' : ''}
+            onClick={() => setShowCommunities((value) => !value)}
+          >
+            {showCommunities ? 'Ocultar comunidades' : 'Mostrar comunidades (Louvain)'}
+          </button>
+          <button
+            type="button"
+            className={showTestAccount ? 'active danger' : ''}
+            onClick={() => {
+              setShowTestAccount((value) => !value)
+              setSelectedNode(null)
+            }}
+          >
+            {showTestAccount ? 'Remover conta nova' : 'Classificar conta nova (k-NN)'}
+          </button>
+        </div>
+      </header>
+
+      <section className="stats">
+        <article>
+          <span>Contas</span>
+          <strong>{data.accounts.length}</strong>
+        </article>
+        <article>
+          <span>Transferências</span>
+          <strong>{data.transfers.length}</strong>
+        </article>
+        <article>
+          <span>Comunidades</span>
+          <strong>{communityCount}</strong>
+        </article>
+        <article>
+          <span>k-NN (conta nova)</span>
+          <strong>{knnResult.label}</strong>
+        </article>
       </section>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <main className="layout">
+        <GraphView
+          graphData={graphData}
+          showCommunities={showCommunities}
+          selectedNodeId={selectedNode?.id ?? null}
+          onNodeClick={setSelectedNode}
+        />
+        <div className="side">
+          <Legend showCommunities={showCommunities} communityCount={communityCount} />
+          <AccountPanel
+            node={selectedNode}
+            knnResult={showTestAccount ? knnResult : null}
+          />
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      </main>
+    </div>
   )
 }
 
