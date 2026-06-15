@@ -1,78 +1,136 @@
 import type { TransactionData } from '../types'
 
-const X_GAP = 95
-const Y_GAP = 58
-const ORIGIN_X = -210
-const ORIGIN_Y = -20
-const NORMAL_X = 120
-const NORMAL_Y = 150
-
-export function computeLayout(data: TransactionData): Map<string, { x: number; y: number }> {
-  const positions = new Map<string, { x: number; y: number }>()
-  const adjacency = new Map<string, string[]>()
-
-  for (const transfer of data.transfers) {
-    const next = adjacency.get(transfer.from) ?? []
-    next.push(transfer.to)
-    adjacency.set(transfer.from, next)
-  }
+/** Conta origem do esquema — remetente rico / golpista. */
+export function getRootId(data: TransactionData): string {
+  const marked = data.accounts.find((account) => account.isRoot)
+  if (marked) return marked.id
 
   const criminals = data.accounts.filter((account) => account.type === 'criminal')
-  const normals = data.accounts.filter((account) => account.type === 'normal')
-  const layer = new Map<string, number>()
-  const queue: string[] = []
+  if (criminals.length === 0) return data.accounts[0]?.id ?? 'C1'
 
-  for (const criminal of criminals) {
-    layer.set(criminal.id, 0)
-    queue.push(criminal.id)
+  const outCount = new Map<string, number>()
+  for (const transfer of data.transfers) {
+    if (transfer.minutes > 60) continue
+    outCount.set(transfer.from, (outCount.get(transfer.from) ?? 0) + 1)
   }
 
-  while (queue.length > 0) {
-    const current = queue.shift()!
-    const currentLayer = layer.get(current) ?? 0
+  const ranked = [...criminals].sort(
+    (a, b) => (outCount.get(b.id) ?? 0) - (outCount.get(a.id) ?? 0),
+  )
 
-    for (const target of adjacency.get(current) ?? []) {
-      const account = data.accounts.find((item) => item.id === target)
-      if (!account || account.type === 'normal' || layer.has(target)) continue
-      layer.set(target, currentLayer + 1)
-      queue.push(target)
-    }
+  return ranked[0]?.id ?? criminals[0].id
+}
+
+export function getRecipientId(data: TransactionData): string | null {
+  const criminals = data.accounts.filter((account) => account.type === 'criminal')
+  const rootId = getRootId(data)
+  return criminals.find((account) => account.id !== rootId)?.id ?? null
+}
+
+function hashId(id: string): number {
+  let hash = 0
+  for (let index = 0; index < id.length; index += 1) {
+    hash = (hash * 31 + id.charCodeAt(index)) >>> 0
   }
+  return hash / 4294967296
+}
 
-  const layerBuckets = new Map<number, string[]>()
-  for (const account of data.accounts) {
-    if (account.type === 'normal') continue
-    const bucket = layer.get(account.id) ?? (account.type === 'criminal' ? 0 : 1)
-    const list = layerBuckets.get(bucket) ?? []
-    list.push(account.id)
-    layerBuckets.set(bucket, list)
+export interface LayoutHints {
+  rootId: string | null
+  suspectedIds: Set<string>
+  clearedIds: Set<string>
+  separate: boolean
+}
+
+export function buildLayoutHints(
+  data: TransactionData,
+  options: {
+    suspectedIds?: Set<string>
+    clearedIds?: Set<string>
+    separate?: boolean
+  },
+): LayoutHints {
+  return {
+    rootId: getRootId(data),
+    suspectedIds: options.suspectedIds ?? new Set(),
+    clearedIds: options.clearedIds ?? new Set(),
+    separate: options.separate ?? false,
   }
+}
 
-  for (const [depth, ids] of layerBuckets) {
-    const spread = (ids.length - 1) * Y_GAP
-    ids.forEach((id, index) => {
+export function computeLayout(data: TransactionData, hints: LayoutHints): Map<string, { x: number; y: number }> {
+  const positions = new Map<string, { x: number; y: number }>()
+  const allIds = [
+    ...data.accounts.map((account) => account.id),
+    ...(hints.separate ? [] : []),
+  ]
+
+  if (!hints.separate) {
+    allIds.forEach((id, index) => {
+      const angle = (index / Math.max(allIds.length, 1)) * Math.PI * 2 + hashId(id) * 1.4
+      const radius = 18 + hashId(`${id}-r`) * 55
       positions.set(id, {
-        x: ORIGIN_X + depth * X_GAP,
-        y: ORIGIN_Y + index * Y_GAP - spread / 2,
+        x: Math.cos(angle) * radius,
+        y: Math.sin(angle) * radius,
       })
     })
+
+    positions.set(data.testAccount.id, {
+      x: 40 + hashId(data.testAccount.id) * 30,
+      y: -50 + hashId(`${data.testAccount.id}-y`) * 25,
+    })
+
+    return positions
   }
 
-  const cols = Math.max(3, Math.ceil(Math.sqrt(normals.length)))
-  normals.forEach((account, index) => {
+  const rootId = hints.rootId
+  const suspectList = [...hints.suspectedIds].filter((id) => id !== rootId)
+  const clearedList = [...hints.clearedIds]
+  const classified = new Set([rootId, ...suspectList, ...clearedList, data.testAccount.id])
+  const mixedList = data.accounts
+    .map((account) => account.id)
+    .filter((id) => !classified.has(id))
+
+  if (rootId) {
+    positions.set(rootId, { x: -150, y: -60 })
+  }
+
+  suspectList.forEach((id, index) => {
+    const cols = Math.ceil(Math.sqrt(suspectList.length))
     const col = index % cols
     const row = Math.floor(index / cols)
-    positions.set(account.id, {
-      x: NORMAL_X + col * 52,
-      y: NORMAL_Y + row * 38,
+    positions.set(id, {
+      x: 60 + col * 48,
+      y: -40 + row * 44,
     })
   })
 
-  const maxLayer = Math.max(...layerBuckets.keys(), 0)
-  positions.set(data.testAccount.id, {
-    x: ORIGIN_X + (maxLayer + 1) * X_GAP,
-    y: ORIGIN_Y - 90,
+  clearedList.forEach((id, index) => {
+    const cols = Math.ceil(Math.sqrt(Math.max(clearedList.length, 1)))
+    const col = index % cols
+    const row = Math.floor(index / cols)
+    positions.set(id, {
+      x: -80 + col * 46,
+      y: 90 + row * 42,
+    })
   })
+
+  mixedList.forEach((id, index) => {
+    const angle = (index / Math.max(mixedList.length, 1)) * Math.PI * 2 + hashId(id)
+    const radius = 12 + hashId(`${id}-m`) * 28
+    positions.set(id, {
+      x: Math.cos(angle) * radius,
+      y: Math.sin(angle) * radius + 10,
+    })
+  })
+
+  if (hints.suspectedIds.has(data.testAccount.id)) {
+    positions.set(data.testAccount.id, { x: 130, y: -90 })
+  } else if (hints.clearedIds.has(data.testAccount.id)) {
+    positions.set(data.testAccount.id, { x: 130, y: 90 })
+  } else {
+    positions.set(data.testAccount.id, { x: 0, y: -70 })
+  }
 
   return positions
 }
@@ -82,4 +140,48 @@ export function getNodePosition(
   layout: Map<string, { x: number; y: number }>,
 ): { x: number; y: number } {
   return layout.get(id) ?? { x: 0, y: 0 }
+}
+
+export function getLouvainSuspects(
+  data: TransactionData,
+  communities: Map<string, number>,
+  revealedCommunities: Set<number>,
+): { suspectedIds: Set<string>; clearedIds: Set<string> } {
+  const rootId = getRootId(data)
+  const rootCommunity = communities.get(rootId)
+  const suspectedIds = new Set<string>()
+  const clearedIds = new Set<string>()
+
+  if (rootCommunity === undefined || !revealedCommunities.has(rootCommunity)) {
+    return { suspectedIds, clearedIds }
+  }
+
+  for (const account of data.accounts) {
+    const community = communities.get(account.id)
+    if (community === undefined || !revealedCommunities.has(community)) continue
+
+    if (community === rootCommunity && account.type !== 'normal') {
+      suspectedIds.add(account.id)
+    } else if (account.type === 'normal') {
+      clearedIds.add(account.id)
+    }
+  }
+
+  return { suspectedIds, clearedIds }
+}
+
+export function getSearchClearedIds(
+  data: TransactionData,
+  suspectedIds: Set<string>,
+  rootId: string,
+): Set<string> {
+  const cleared = new Set<string>()
+
+  for (const account of data.accounts) {
+    if (account.id === rootId) continue
+    if (suspectedIds.has(account.id)) continue
+    if (account.type === 'normal') cleared.add(account.id)
+  }
+
+  return cleared
 }

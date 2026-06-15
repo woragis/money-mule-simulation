@@ -7,6 +7,7 @@ export interface Account {
   type: AccountType
   balance?: number
   profile?: AccountProfile
+  isRoot?: boolean
 }
 
 export interface Transfer {
@@ -70,6 +71,8 @@ export interface ForceGraphNode {
   isSuspicious?: boolean
   isDetectedMule?: boolean
   isOnActivePath?: boolean
+  isRoot?: boolean
+  isCleared?: boolean
   fx?: number
   fy?: number
 }

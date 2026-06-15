@@ -4,6 +4,7 @@ import type {
   SearchAlgorithm,
   SearchSolverState,
 } from '../types/animation'
+import { getRootId } from './graphLayout'
 
 export type { FastPath, SearchAlgorithm, SearchSolverState }
 
@@ -17,12 +18,6 @@ function buildAdjacency(transfers: Transfer[]): Map<string, Transfer[]> {
   }
 
   return adjacency
-}
-
-function getSources(data: TransactionData): string[] {
-  return data.accounts
-    .filter((account) => account.type === 'criminal')
-    .map((account) => account.id)
 }
 
 function labelOf(data: TransactionData, id: string): string {
@@ -48,8 +43,8 @@ function finalizeSearch(state: SearchSolverState) {
   state.currentNode = null
   state.currentLabel = null
   state.message = state.suspectedIds.size
-    ? `Busca concluída — ${state.suspectedIds.size} conta(s) suspeita(s) no caminho rápido.`
-    : 'Busca concluída — nenhuma conta suspeita dentro do limite de tempo.'
+    ? `Busca concluída a partir de ${state.sourceLabel} — ${state.suspectedIds.size} mula(s) no caminho rápido.`
+    : `Busca concluída a partir de ${state.sourceLabel} — nenhuma mula dentro do limite.`
 }
 
 export function initSearchSolver(
@@ -57,7 +52,7 @@ export function initSearchSolver(
   data: TransactionData,
   maxMinutes = 60,
 ): SearchSolverState {
-  const sourceId = getSources(data)[0] ?? data.accounts[0]?.id ?? 'C1'
+  const sourceId = getRootId(data)
   const sourceLabel = labelOf(data, sourceId)
 
   const state: SearchSolverState = {
@@ -80,8 +75,8 @@ export function initSearchSolver(
     primaryPath: null,
     message:
       type === 'bfs-temporal'
-        ? `BFS iniciado em ${sourceLabel} — fila pronta para expandir.`
-        : `Greedy iniciado em ${sourceLabel} — seguindo a aresta mais rápida.`,
+        ? `BFS a partir de ${sourceLabel} (raiz) — explora todas as rotas rápidas.`
+        : `Greedy a partir de ${sourceLabel} (raiz) — segue só a aresta mais rápida.`,
     queue: [],
   }
 

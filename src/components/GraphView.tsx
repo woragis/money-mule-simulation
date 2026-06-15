@@ -55,6 +55,7 @@ export function GraphView({
     highlightLinkKeys,
     suspectedIds,
     knnHighlightedIds,
+    separateLayout,
   } = visualState
 
   const isSearch = mode === 'bfs-temporal' || mode === 'greedy-fast-chain'
@@ -110,7 +111,16 @@ export function GraphView({
             let fillColor: string = '#3d4050'
             let ringColor: string = 'rgba(255,255,255,0.12)'
 
-            if (graphNode.accountType === 'criminal') {
+            if (mode === 'idle' || !separateLayout) {
+              fillColor = '#3d4050'
+              ringColor = 'rgba(255,255,255,0.1)'
+            } else if (graphNode.isRoot) {
+              fillColor = COLORS.criminal
+              ringColor = 'rgba(224, 91, 138, 0.75)'
+            } else if (graphNode.isCleared) {
+              fillColor = '#2d4a3e'
+              ringColor = 'rgba(45, 212, 191, 0.45)'
+            } else if (graphNode.accountType === 'criminal') {
               fillColor = COLORS.criminal
               ringColor = 'rgba(224, 91, 138, 0.45)'
             } else if (graphNode.accountType === 'normal') {
@@ -121,11 +131,13 @@ export function GraphView({
               ringColor = 'rgba(251, 146, 60, 0.35)'
             }
 
-            if (isSearch && isSuspect) {
+            if (separateLayout && isSearch && isSuspect) {
               fillColor = COLORS.mule
               ringColor = 'rgba(251, 146, 60, 0.6)'
             }
-            if (isLouvain || mode === 'idle') fillColor = graphNode.color
+            if (isLouvain && separateLayout && !isSuspect && !graphNode.isCleared) {
+              fillColor = graphNode.color
+            }
             if (isSearch && isVisited && !isCurrent && !isSuspect) fillColor = COLORS.visited
             if (isSearch && isFrontier && !isCurrent) {
               fillColor = COLORS.bfsDim
@@ -168,9 +180,13 @@ export function GraphView({
               ctx.stroke()
             }
 
-            const label = graphNode.label.length > 14
-              ? `${graphNode.label.slice(0, 12)}…`
-              : graphNode.label
+            if (graphNode.isRoot && separateLayout) {
+              ctx.strokeStyle = '#e05b8a'
+              ctx.lineWidth = 3 / globalScale
+              ctx.stroke()
+            }
+
+            const label = graphNode.label.split(' · ')[0]
 
             ctx.font = `600 ${10 / globalScale}px Syne, sans-serif`
             ctx.textAlign = 'center'

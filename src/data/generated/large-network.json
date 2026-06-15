@@ -5,7 +5,8 @@
       "label": "Vertex Assets · R$ 182.776,00",
       "type": "criminal",
       "profile": "rich",
-      "balance": 168919
+      "balance": 168919,
+      "isRoot": true
     },
     {
       "id": "R2",

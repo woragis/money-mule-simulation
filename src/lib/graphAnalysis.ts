@@ -1,6 +1,6 @@
 import Graph from 'graphology'
 import louvain from 'graphology-communities-louvain'
-import { computeLayout, getNodePosition } from './graphLayout'
+import { computeLayout, getNodePosition, type LayoutHints } from './graphLayout'
 import type {
   AccountFeatures,
   ClassificationLabel,
@@ -193,6 +193,7 @@ export function toForceGraph(
     activePath?: string[]
     communityColors?: Map<string, string>
     revealedCommunities?: Set<number> | null
+    layoutHints?: LayoutHints
   },
 ): ForceGraphData {
   const {
@@ -202,12 +203,23 @@ export function toForceGraph(
     activePath,
     communityColors,
     revealedCommunities,
+    layoutHints,
   } = options ?? {}
   const activePathSet = new Set(activePath ?? [])
   const features = extractFeatures(data)
   const featureById = new Map(features.map((feature) => [feature.id, feature]))
   const maxVolume = Math.max(...features.map((feature) => feature.totalVolume), 1)
-  const layout = computeLayout(data)
+  const layout = computeLayout(
+    data,
+    layoutHints ?? {
+      rootId: null,
+      suspectedIds: new Set(),
+      clearedIds: new Set(),
+      separate: false,
+    },
+  )
+  const rootId = layoutHints?.rootId ?? null
+  const clearedIds = layoutHints?.clearedIds ?? new Set<string>()
 
   const nodes: ForceGraphNode[] = data.accounts.map((account) => {
     const feature = featureById.get(account.id)!
@@ -237,6 +249,8 @@ export function toForceGraph(
       profile: account.profile,
       isDetectedMule: isDetected,
       isOnActivePath: isOnPath,
+      isRoot: account.id === rootId,
+      isCleared: clearedIds.has(account.id),
       fx: pos.x,
       fy: pos.y,
     }

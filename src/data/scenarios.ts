@@ -11,7 +11,7 @@ export interface Scenario {
 
 const quadrilhaClassica: TransactionData = {
   accounts: [
-    { id: 'C1', label: 'Golpista', type: 'criminal' },
+    { id: 'C1', label: 'Golpista', type: 'criminal', isRoot: true },
     { id: 'M1', label: 'Mula 1', type: 'mule' },
     { id: 'M2', label: 'Mula 2', type: 'mule' },
     { id: 'M3', label: 'Mula 3', type: 'mule' },
@@ -50,7 +50,7 @@ const quadrilhaClassica: TransactionData = {
 
 const duasCelulas: TransactionData = {
   accounts: [
-    { id: 'C1', label: 'Golpista A', type: 'criminal' },
+    { id: 'C1', label: 'Golpista A', type: 'criminal', isRoot: true },
     { id: 'C2', label: 'Golpista B', type: 'criminal' },
     { id: 'M1', label: 'Mula A1', type: 'mule' },
     { id: 'M2', label: 'Mula A2', type: 'mule' },
@@ -83,7 +83,7 @@ const duasCelulas: TransactionData = {
 
 const golpeRomantico: TransactionData = {
   accounts: [
-    { id: 'C1', label: 'Golpista', type: 'criminal' },
+    { id: 'C1', label: 'Golpista', type: 'criminal', isRoot: true },
     { id: 'M1', label: 'Vítima-mula', type: 'mule' },
     { id: 'M2', label: 'Intermediária', type: 'mule' },
     { id: 'M3', label: 'Cash-out', type: 'mule' },

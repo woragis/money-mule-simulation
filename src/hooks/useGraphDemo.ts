@@ -28,6 +28,12 @@ import type {
   SearchSolverState,
 } from '../types/animation'
 import { getCommunityColor } from '../lib/communityAnimation'
+import {
+  buildLayoutHints,
+  getLouvainSuspects,
+  getRootId,
+  getSearchClearedIds,
+} from '../lib/graphLayout'
 
 const MAX_MINUTES = 60
 
@@ -179,6 +185,7 @@ export function useGraphDemo(data: TransactionData) {
   }, [cancelAnim, isCurrentDone, stepCurrent])
 
   const visualState = useMemo((): GraphVisualState => {
+    const rootId = getRootId(data)
     const empty = {
       mode,
       visitedIds: new Set<string>(),
@@ -186,20 +193,31 @@ export function useGraphDemo(data: TransactionData) {
       currentNodeId: null,
       highlightLinkKeys: new Set<string>(),
       suspectedIds: new Set<string>(),
-      revealedCommunities: null,
+      clearedIds: new Set<string>(),
+      rootId,
+      separateLayout: false,
+      revealedCommunities: null as Set<number> | null,
       knnHighlightedIds: new Set<string>(),
       showTestAccount: false,
       communityColors: new Map<string, string>(),
     }
 
     if (isSearchMode(mode) && searchState) {
+      const suspectedIds = new Set(searchState.suspectedIds)
+      const separateLayout = searchState.steps > 0
+      const clearedIds = searchState.done
+        ? getSearchClearedIds(data, suspectedIds, rootId)
+        : new Set<string>()
+
       return {
         ...empty,
         visitedIds: new Set(searchState.visited),
         frontierIds: new Set(searchState.frontierSnapshot.map((item) => item.id)),
         currentNodeId: searchState.currentNode,
         highlightLinkKeys: new Set(searchState.activeLinkKeys),
-        suspectedIds: new Set(searchState.suspectedIds),
+        suspectedIds,
+        clearedIds,
+        separateLayout,
       }
     }
 
@@ -211,23 +229,60 @@ export function useGraphDemo(data: TransactionData) {
         }
       }
 
+      const { suspectedIds, clearedIds } = getLouvainSuspects(
+        data,
+        louvainState.communities,
+        louvainState.revealedCommunities,
+      )
+
       return {
         ...empty,
         revealedCommunities: louvainState.revealedCommunities,
         communityColors: colors,
+        suspectedIds,
+        clearedIds,
+        separateLayout: louvainState.revealedCommunities.size > 0,
       }
     }
 
     if (mode === 'knn' && knnState) {
+      const suspectedIds = new Set<string>()
+      const clearedIds = new Set<string>()
+
+      if (knnState.result?.label === 'Money Mule') {
+        suspectedIds.add(data.testAccount.id)
+        knnState.result.neighbors.forEach((neighbor) => {
+          if (neighbor.knownClass === 'Money Mule') suspectedIds.add(neighbor.id)
+        })
+      } else if (knnState.result) {
+        clearedIds.add(data.testAccount.id)
+        knnState.result.neighbors.forEach((neighbor) => {
+          if (neighbor.knownClass === 'Normal') clearedIds.add(neighbor.id)
+        })
+      }
+
       return {
         ...empty,
         knnHighlightedIds: new Set(knnState.highlightedIds),
         showTestAccount: knnState.showTestAccount,
+        suspectedIds,
+        clearedIds,
+        separateLayout: knnState.result !== null,
       }
     }
 
     return empty
-  }, [knnState, louvainState, mode, searchState])
+  }, [data, knnState, louvainState, mode, searchState])
+
+  const layoutHints = useMemo(
+    () =>
+      buildLayoutHints(data, {
+        suspectedIds: visualState.suspectedIds,
+        clearedIds: visualState.clearedIds,
+        separate: visualState.separateLayout,
+      }),
+    [data, visualState.clearedIds, visualState.separateLayout, visualState.suspectedIds],
+  )
 
   const graphData = useMemo(
     () =>
@@ -238,8 +293,9 @@ export function useGraphDemo(data: TransactionData) {
         activePath: searchState?.activePath,
         communityColors: visualState.communityColors,
         revealedCommunities: visualState.revealedCommunities,
+        layoutHints,
       }),
-    [communities, data, knnState?.result, searchState?.activePath, visualState],
+    [communities, data, knnState?.result, layoutHints, searchState?.activePath, visualState],
   )
 
   const status = useMemo(() => {

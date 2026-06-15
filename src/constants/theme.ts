@@ -42,25 +42,25 @@ export const MODE_META: Record<
   'bfs-temporal': {
     title: 'BFS temporal',
     subtitle: 'Fila (FIFO) · limite de 60 min',
-    note: 'Explora transferências em ondas a partir do golpista. Contas alcançadas com tempo acumulado ≤ 60 min entram na fronteira de suspeitas.',
+    note: 'Parte sempre da raiz (golpista). Explora todas as rotas rápidas e marca cada mula alcançada — por isso encontra mais contas que o Greedy.',
     accent: COLORS.bfs,
   },
   'greedy-fast-chain': {
     title: 'Greedy',
-    subtitle: 'Aresta mais rápida',
-    note: 'Em cada passo escolhe a transferência com menor tempo. Traça um único caminho de lavagem — rápido de explicar, mas não garante explorar tudo.',
+    subtitle: 'Aresta mais rápida · mesma raiz',
+    note: 'Também parte da raiz, mas segue apenas um caminho (a aresta mais rápida em cada passo). Mostra a rota preferida do criminoso, não todas as mulas.',
     accent: COLORS.greedy,
   },
   louvain: {
     title: 'Louvain',
     subtitle: 'Comunidades no grafo',
-    note: 'Agrupa contas que transferem entre si com mais frequência. Quadrilhas tendem a formar comunidades densas e separadas das contas normais.',
+    note: 'Separa a comunidade da raiz (quadrilha) das contas normais. Não prova mula sozinho, mas revela quem opera junto no grafo.',
     accent: COLORS.louvain,
   },
   knn: {
     title: 'k-NN',
     subtitle: 'Classificação por vizinhos',
-    note: 'Compara entradas, saídas e tempo médio da conta nova com contas rotuladas. Os k vizinhos mais próximos votam se ela é Money Mule ou Normal.',
+    note: 'Compara a conta nova com mulas e normais já rotulados. Bom para classificar contas desconhecidas; precisa de exemplos rotulados.',
     accent: COLORS.knn,
   },
 }

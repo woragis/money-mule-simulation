@@ -74,6 +74,9 @@ export interface GraphVisualState {
   currentNodeId: string | null
   highlightLinkKeys: Set<string>
   suspectedIds: Set<string>
+  clearedIds: Set<string>
+  rootId: string | null
+  separateLayout: boolean
   revealedCommunities: Set<number> | null
   knnHighlightedIds: Set<string>
   showTestAccount: boolean

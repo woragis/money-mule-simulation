@@ -124,6 +124,7 @@ export function generateScenario(options: GeneratorOptions): TransactionData {
   }))
 
   const [sender, recipient] = shuffle(rng, richAccounts)
+  sender.isRoot = true
   const muleCandidates = shuffle(rng, poorAccounts)
   const muleCount = Math.min(options.muleCount, muleCandidates.length - 5)
   const mules = muleCandidates.slice(0, muleCount).map((account) => ({
