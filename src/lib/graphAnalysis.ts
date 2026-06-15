@@ -1,5 +1,6 @@
 import Graph from 'graphology'
 import louvain from 'graphology-communities-louvain'
+import { getNodePosition } from './graphLayout'
 import type {
   AccountFeatures,
   ClassificationLabel,
@@ -11,16 +12,8 @@ import type {
   TransactionData,
 } from '../types'
 
-const COMMUNITY_COLORS = [
-  '#ef4444',
-  '#3b82f6',
-  '#22c55e',
-  '#f59e0b',
-  '#a855f7',
-  '#06b6d4',
-  '#ec4899',
-  '#84cc16',
-]
+export { COMMUNITY_COLORS } from '../constants/theme'
+import { COMMUNITY_COLORS } from '../constants/theme'
 
 export function buildGraph(data: TransactionData): Graph {
   const graph = new Graph({ type: 'directed', multi: true })
@@ -185,27 +178,42 @@ export function toForceGraph(
     classification?: KnnResult
     suspectedIds?: Set<string>
     activePath?: string[]
+    communityColors?: Map<string, string>
+    revealedCommunities?: Set<number> | null
   },
 ): ForceGraphData {
-  const { testAccount, classification, suspectedIds, activePath } = options ?? {}
+  const {
+    testAccount,
+    classification,
+    suspectedIds,
+    activePath,
+    communityColors,
+    revealedCommunities,
+  } = options ?? {}
   const activePathSet = new Set(activePath ?? [])
   const features = extractFeatures(data)
   const featureById = new Map(features.map((feature) => [feature.id, feature]))
   const maxVolume = Math.max(...features.map((feature) => feature.totalVolume), 1)
 
-  const nodes: ForceGraphNode[] = data.accounts.map((account) => {
+  const nodes: ForceGraphNode[] = data.accounts.map((account, index) => {
     const feature = featureById.get(account.id)!
     const community = communities.get(account.id) ?? 0
     const isDetected = suspectedIds?.has(account.id) ?? false
     const isOnPath = activePathSet.has(account.id)
+    const pos = getNodePosition(account.id, index)
+
+    let color = COMMUNITY_COLORS[community % COMMUNITY_COLORS.length]
+    if (communityColors?.has(account.id)) {
+      color = communityColors.get(account.id)!
+    } else if (revealedCommunities && !revealedCommunities.has(community)) {
+      color = '#334155'
+    }
 
     return {
       id: account.id,
       label: account.label,
       community,
-      color: isDetected
-        ? '#fb923c'
-        : COMMUNITY_COLORS[community % COMMUNITY_COLORS.length],
+      color: isDetected ? '#fb923c' : color,
       val: 4 + (feature.totalVolume / maxVolume) * 12,
       inCount: feature.inCount,
       outCount: feature.outCount,
@@ -213,10 +221,13 @@ export function toForceGraph(
       accountType: account.type,
       isDetectedMule: isDetected,
       isOnActivePath: isOnPath,
+      fx: pos.x,
+      fy: pos.y,
     }
   })
 
   if (testAccount) {
+    const pos = getNodePosition(testAccount.id, data.accounts.length)
     nodes.push({
       id: testAccount.id,
       label: testAccount.label,
@@ -229,6 +240,8 @@ export function toForceGraph(
       isTestAccount: true,
       isSuspicious: classification?.label === 'Money Mule',
       classification: classification?.label,
+      fx: pos.x,
+      fy: pos.y,
     })
   }
 
@@ -241,5 +254,3 @@ export function toForceGraph(
 
   return { nodes, links }
 }
-
-export { COMMUNITY_COLORS }

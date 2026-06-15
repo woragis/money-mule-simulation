@@ -65,6 +65,8 @@ export interface ForceGraphNode {
   isSuspicious?: boolean
   isDetectedMule?: boolean
   isOnActivePath?: boolean
+  fx?: number
+  fy?: number
 }
 
 export interface ForceGraphLink {
