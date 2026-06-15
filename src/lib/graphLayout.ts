@@ -58,17 +58,20 @@ export function computeLayout(data: TransactionData): Map<string, { x: number; y
     })
   }
 
-  const normalSpread = (normals.length - 1) * 48
+  const cols = Math.max(3, Math.ceil(Math.sqrt(normals.length)))
   normals.forEach((account, index) => {
+    const col = index % cols
+    const row = Math.floor(index / cols)
     positions.set(account.id, {
-      x: NORMAL_X + (index % 2) * 70,
-      y: NORMAL_Y + index * 48 - normalSpread / 2,
+      x: NORMAL_X + col * 52,
+      y: NORMAL_Y + row * 38,
     })
   })
 
+  const maxLayer = Math.max(...layerBuckets.keys(), 0)
   positions.set(data.testAccount.id, {
-    x: ORIGIN_X + (Math.max(...layerBuckets.keys(), 0) + 1) * X_GAP,
-    y: ORIGIN_Y - 80,
+    x: ORIGIN_X + (maxLayer + 1) * X_GAP,
+    y: ORIGIN_Y - 90,
   })
 
   return positions

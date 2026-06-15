@@ -220,6 +220,8 @@ export function toForceGraph(
       outCount: feature.outCount,
       avgMinutes: Math.round(feature.avgMinutes),
       accountType: account.type,
+      balance: account.balance,
+      profile: account.profile,
       isDetectedMule: isDetected,
       isOnActivePath: isOnPath,
       fx: pos.x,

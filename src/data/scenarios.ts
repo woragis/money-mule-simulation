@@ -1,4 +1,5 @@
 import type { TransactionData } from '../types'
+import generatedLargeNetwork from './generated/large-network.json'
 
 export interface Scenario {
   id: string
@@ -130,6 +131,14 @@ export const SCENARIOS: Scenario[] = [
     description: 'Cadeia curta de 3 mulas; conta nova imita o padrão da vítima.',
     tag: '8 contas',
     data: golpeRomantico,
+  },
+  {
+    id: 'large',
+    name: 'Rede gerada (grande)',
+    description:
+      'Remetente rico → mulas pobres aleatórias → destinatário rico, com centenas de transações decoy.',
+    tag: `${generatedLargeNetwork.accounts.length} contas · ${generatedLargeNetwork.transfers.length} tx`,
+    data: generatedLargeNetwork as TransactionData,
   },
 ]
 

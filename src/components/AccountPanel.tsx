@@ -47,6 +47,23 @@ export function AccountPanel({ node, knnResult }: AccountPanelProps) {
             <dd>{node.accountType}</dd>
           </div>
         )}
+        {node.profile && (
+          <div>
+            <dt>Perfil</dt>
+            <dd>{node.profile === 'poor' ? 'Usuário pobre' : 'Conta rica'}</dd>
+          </div>
+        )}
+        {node.balance != null && (
+          <div>
+            <dt>Saldo típico</dt>
+            <dd>
+              {node.balance.toLocaleString('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+              })}
+            </dd>
+          </div>
+        )}
         {node.classification && (
           <div>
             <dt>Classificação k-NN</dt>
