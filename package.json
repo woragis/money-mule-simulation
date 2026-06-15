@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "generate:scenario": "tsx scripts/generate-scenario.ts"
   },
   "dependencies": {
     "graphology": "^0.26.0",
@@ -32,6 +33,7 @@
     "globals": "^17.6.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
+    "tsx": "^4.21.0",
     "vite": "^8.0.12"
   }
 }

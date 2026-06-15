@@ -1,9 +1,12 @@
 export type AccountType = 'mule' | 'normal' | 'criminal'
+export type AccountProfile = 'poor' | 'rich'
 
 export interface Account {
   id: string
   label: string
   type: AccountType
+  balance?: number
+  profile?: AccountProfile
 }
 
 export interface Transfer {
@@ -60,6 +63,8 @@ export interface ForceGraphNode {
   outCount: number
   avgMinutes: number
   accountType?: AccountType
+  balance?: number
+  profile?: AccountProfile
   classification?: ClassificationLabel
   isTestAccount?: boolean
   isSuspicious?: boolean
