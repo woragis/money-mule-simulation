@@ -1,6 +1,6 @@
 import Graph from 'graphology'
 import louvain from 'graphology-communities-louvain'
-import { getNodePosition } from './graphLayout'
+import { computeLayout, getNodePosition } from './graphLayout'
 import type {
   AccountFeatures,
   ClassificationLabel,
@@ -194,13 +194,14 @@ export function toForceGraph(
   const features = extractFeatures(data)
   const featureById = new Map(features.map((feature) => [feature.id, feature]))
   const maxVolume = Math.max(...features.map((feature) => feature.totalVolume), 1)
+  const layout = computeLayout(data)
 
-  const nodes: ForceGraphNode[] = data.accounts.map((account, index) => {
+  const nodes: ForceGraphNode[] = data.accounts.map((account) => {
     const feature = featureById.get(account.id)!
     const community = communities.get(account.id) ?? 0
     const isDetected = suspectedIds?.has(account.id) ?? false
     const isOnPath = activePathSet.has(account.id)
-    const pos = getNodePosition(account.id, index)
+    const pos = getNodePosition(account.id, layout)
 
     let color = COMMUNITY_COLORS[community % COMMUNITY_COLORS.length]
     if (communityColors?.has(account.id)) {
@@ -227,7 +228,7 @@ export function toForceGraph(
   })
 
   if (testAccount) {
-    const pos = getNodePosition(testAccount.id, data.accounts.length)
+    const pos = getNodePosition(testAccount.id, layout)
     nodes.push({
       id: testAccount.id,
       label: testAccount.label,

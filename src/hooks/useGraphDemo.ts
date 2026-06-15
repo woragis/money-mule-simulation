@@ -266,7 +266,19 @@ export function useGraphDemo(data: TransactionData) {
 
   useEffect(() => () => cancelAnim(), [cancelAnim])
 
+  useEffect(() => {
+    cancelAnim()
+    setMode('idle')
+    setSearchState(null)
+    setLouvainState(null)
+    setKnnState(null)
+    setIsRunning(false)
+    setSelectedNode(null)
+    setTick((value) => value + 1)
+  }, [cancelAnim, data])
+
   return {
+    data,
     mode,
     lessonMode,
     speed,
